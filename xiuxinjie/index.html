@@ -1623,6 +1623,10 @@
         limiterRelease: 0.1,
         chokeSec: 0.1         /* 连敲时上一记的淡出秒数 */
       };
+      /* iOS 静音键会关掉网页合成的声音；声明为 playback 后，敲钟时静音键下也能出声（iOS 16.4+） */
+      function bellAudioSession() {
+        try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) {}
+      }
       /* 山谷回响脉冲：2.8 秒立体声噪声，指数衰减（exp(-3.5·t)），
          生成时用一极点低通压到约 1200 Hz——回响闷、远、散开，不刺耳 */
       function makeBellImpulse(audio) {
@@ -1648,6 +1652,7 @@
         try {
           var Ctor = window.AudioContext || window.webkitAudioContext;
           if (!Ctor) return;
+          bellAudioSession();
           if (!bellAudio) bellAudio = new Ctor();
           if (bellAudio.state === "suspended") { var p = bellAudio.resume(); if (p && p.catch) p.catch(function () {}); }
           var silent = bellAudio.createBufferSource();
@@ -1660,6 +1665,7 @@
         try {
           var Ctor = window.AudioContext || window.webkitAudioContext;
           if (!Ctor) return;
+          bellAudioSession();
           if (!bellAudio) bellAudio = new Ctor();
           var audio = bellAudio;
           if (audio.state === "suspended") { var p = audio.resume(); if (p && p.catch) p.catch(function () {}); }

@@ -1621,6 +1621,19 @@
         bellImpulse = buf;
         return buf;
       }
+      /* 在用户的点按里先把声音上下文建好/唤醒（iOS 要求），之后计时结束时才能真的出声；本身不发声 */
+      function primeBellAudio() {
+        try {
+          var Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return;
+          if (!bellAudio) bellAudio = new Ctor();
+          if (bellAudio.state === "suspended") { var p = bellAudio.resume(); if (p && p.catch) p.catch(function () {}); }
+          var silent = bellAudio.createBufferSource();
+          silent.buffer = bellAudio.createBuffer(1, 1, bellAudio.sampleRate);
+          silent.connect(bellAudio.destination);
+          silent.start(0);
+        } catch (e) {}
+      }
       function playBellTone() {
         try {
           var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -2109,6 +2122,7 @@
           sitStage = "done";
           sitStopTimer();
           renderSitZone();
+          playBellTone(); /* 坐满了，敲一声钟 */
           return;
         }
         sitRemainingMs = left;
@@ -2414,6 +2428,7 @@
         } else if (action === "sit-choose") {
           sitStage = "choose"; renderSitZone();
         } else if (action === "sit-start") {
+          primeBellAudio();
           startSit(Number(el.getAttribute("data-min")) || 5);
         } else if (action === "sit-pause") {
           if (sitStage !== "sitting") return;

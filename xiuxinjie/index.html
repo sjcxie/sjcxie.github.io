@@ -381,6 +381,7 @@
         box-shadow: 0 4px 14px rgba(0,0,0,.35);
       }
       .prompt-btn:disabled { opacity: .5; }
+      .prompt-zone.compact .prompt-btn { padding-left: 14px; padding-right: 14px; }
       .prompt-btn.on {
         background: var(--surface-2); color: var(--amber);
         border: 1px solid var(--amber); box-shadow: none;
@@ -2042,6 +2043,7 @@
             : '<button type="button" class="prompt-btn" data-action="open-panel" data-panel="morning" aria-label="在山门做晨修">晨修 · 三分钟</button>';
         } else if (nearSpot === "altar") {
           h = '<button type="button" class="prompt-btn' + (lamp ? " on" : "") + '" data-action="t-lamp" aria-pressed="' + lamp + '" aria-label="' + (lamp ? "今日已供灯，轻点撤回" : "在大殿供灯") + '">' + (lamp ? "已供灯 · 撤回" : "供灯") + "</button>" +
+            '<button type="button" class="prompt-btn" data-action="altar-open" aria-label="在佛前看今日开示">今日开示</button>' +
             '<button type="button" class="prompt-btn" data-action="open-panel" data-panel="fayu" aria-label="打开开示小筑">开示小筑</button>' +
             '<button type="button" class="prompt-btn" data-action="open-panel" data-panel="lectures" aria-label="在佛前听经">听经</button>';
         } else if (nearSpot === "books") {
@@ -2058,17 +2060,23 @@
         } else if (nearSpot === null) {
           h = '<p class="prompt-hint">点一点地面，猫会慢慢走过去。</p>';
         }
+        /* 佛前四个按钮收窄左右留白，保证一行放下，庭院不被挤小 */
+        zone.classList.toggle("compact", nearSpot === "altar");
         zone.innerHTML = h;
       }
 
-      /* 佛前 · 今日开示（走到佛前才展开） */
+      /* 佛前 · 今日开示（走到佛前点「今日开示」，在屏幕正中弹出） */
+      var altarOpen = false;
       function renderAltarZone() {
         var zone = document.getElementById("altar-zone");
         if (!zone) return;
-        if (nearSpot !== "altar") { zone.innerHTML = ""; return; }
+        if (!altarOpen) { zone.innerHTML = ""; return; }
         var fayu = dailyFayu(new Date());
         var saved = state.quotes.some(function (q) { return q.text === fayu.text; });
-        var h = '<div class="world-card-zone"><section class="altar-card" aria-label="今日开示">';
+        var h = '<div class="zone-modal"><div class="modal-card" role="dialog" aria-modal="true" aria-label="今日开示">';
+        h += '<div class="modal-head"><h2 class="panel-title">佛前</h2>' +
+          '<button type="button" class="btn-ghost" data-action="altar-close" aria-label="回到禅寺">回到禅寺</button></div>';
+        h += '<div class="modal-body"><section class="altar-card" aria-label="今日开示">';
         h += '<p class="altar-kicker">今日开示 · 佛前</p>';
         h += '<blockquote class="altar-quote">' + esc(fayu.text) + "</blockquote>";
         h += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px;">';
@@ -2077,7 +2085,7 @@
           h += '<a href="' + esc(fayu.sourceUrl) + '" target="_blank" rel="noreferrer" style="font-size:14px;text-decoration:underline;text-decoration-color:var(--accent-deep);text-underline-offset:4px;">听这则开示</a>';
         }
         h += '<button type="button" class="btn-ghost" data-action="save-fayu" data-id="' + fayu.id + '"' + (saved ? " disabled" : "") + ">" + (saved ? "已收藏" : "收藏") + "</button>";
-        h += "</div></section></div>";
+        h += "</div></section></div></div></div>";
         zone.innerHTML = h;
       }
 
@@ -2391,6 +2399,10 @@
           setPanel(el.getAttribute("data-panel"));
         } else if (action === "panel-close") {
           setPanel(null);
+        } else if (action === "altar-open") {
+          altarOpen = true; renderAltarZone();
+        } else if (action === "altar-close") {
+          altarOpen = false; renderAltarZone();
         } else if (action === "t-bell") {
           ringBell();
         } else if (action === "t-incense") {

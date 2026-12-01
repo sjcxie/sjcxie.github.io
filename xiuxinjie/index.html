@@ -1671,9 +1671,18 @@
           masterFilter.Q.value = 0.4;
           var master = audio.createGain();
           master.gain.value = 0.40;
+          /* 末端限幅：首拍干声与回响叠加时峰值会略超满幅，手机外放易破音；
+             阈值 -1 dB、比例 20:1、1 毫秒起控，只压最响的那一下，余音基本不变 */
+          var limiter = audio.createDynamicsCompressor();
+          limiter.threshold.value = -1;
+          limiter.knee.value = 0;
+          limiter.ratio.value = 20;
+          limiter.attack.value = 0.001;
+          limiter.release.value = 0.1;
           bus.connect(masterFilter);
           masterFilter.connect(master);
-          master.connect(audio.destination);
+          master.connect(limiter);
+          limiter.connect(audio.destination);
           var convolver = audio.createConvolver();
           convolver.buffer = makeBellImpulse(audio);
           var wet = audio.createGain();

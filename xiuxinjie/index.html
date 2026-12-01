@@ -1574,27 +1574,52 @@
 
       /* 敲钟 · 梵钟（WebAudio 合成，按真实梵钟的声学建模）：
          基音（prime）98 Hz（G2），低沉；一组非谐分音各自指数衰减——
-         最低的 hum 分音（0.5 倍）最久（11 秒），且带一个很慢很浅的起伏
-         （LFO 0.2 Hz、深度 ±20%，乘在信号上），像钟声在空气里缓缓荡开。
+         最低的 hum 分音（0.5 倍）最久（12 秒），且带一个很慢很浅的起伏
+         （LFO 0.2 Hz、深度 ±20%，乘在信号上），像钟声在空气里缓缓荡开；
+         其余分音衰减拉长到 9 / 6 / 5 / 4 秒一档，可闻余音约 4–5 秒，
+         悠长地沉下去。另有一路「山谷回响」：卷积混响，脉冲为程序生成的
+         2.8 秒立体声噪声、指数衰减、约 1200 Hz 低通（闷而远，不像大厅），
+         湿声增益 0.30 与干声并行，钟声像在山谷里轻轻荡开。
          敲击是一记闷闷的木槌声：约 50 毫秒噪声、过 400 Hz 低通、很轻；
          每个分音约 8 毫秒起音，不带咔哒与脆响。总线再过 1400 Hz 低通，
-         主增益 0.35，余响整体约 10 秒。
+         主增益 0.40。
          共用一个上下文，在敲钟的点按里创建/恢复，保证真的出声；
-         连敲时先用约 100 毫秒把上一记的余响淡出，再敲新的一记。 */
+         连敲时先用约 100 毫秒把上一记的余响（干声与回响一起）淡出，再敲新的一记。 */
       var bellAudio = null;
-      var bellRing = null; /* 正在响的这一记 { bus, stopAt }，供连敲时淡出 */
+      var bellRing = null; /* 正在响的这一记 { bus, wet, stopAt }，供连敲时淡出 */
+      var bellImpulse = null; /* 山谷回响的脉冲响应，只生成一次 */
       var BELL_PRIME = 98; /* G2 */
       /* [倍频, 增益, 衰减秒数] */
       var BELL_PARTIALS = [
-        [0.50, 0.90, 11.0], /* hum · 最低、最久，带慢起伏 */
-        [1.00, 1.00, 7.5],  /* prime */
-        [1.19, 0.55, 4.0],
-        [1.50, 0.45, 3.0],
-        [2.00, 0.50, 2.5],
-        [2.66, 0.25, 1.5],
-        [3.36, 0.15, 1.0],
-        [4.07, 0.08, 0.6]
+        [0.50, 0.90, 12.0], /* hum · 最低、最久，带慢起伏 */
+        [1.00, 1.00, 9.0],  /* prime */
+        [1.19, 0.60, 6.0],
+        [1.50, 0.50, 5.0],
+        [2.00, 0.50, 4.0],
+        [2.66, 0.25, 2.0],
+        [3.36, 0.15, 1.2],
+        [4.07, 0.08, 0.8]
       ];
+      /* 山谷回响脉冲：2.8 秒立体声噪声，指数衰减（exp(-3.5·t)），
+         生成时用一极点低通压到约 1200 Hz——回响闷、远、散开，不刺耳 */
+      function makeBellImpulse(audio) {
+        if (bellImpulse && bellImpulse.sampleRate === audio.sampleRate) return bellImpulse;
+        var dur = 2.8;
+        var len = Math.max(1, Math.floor(audio.sampleRate * dur));
+        var buf = audio.createBuffer(2, len, audio.sampleRate);
+        var alpha = 1 - Math.exp(-2 * Math.PI * 1200 / audio.sampleRate);
+        for (var ch = 0; ch < 2; ch++) {
+          var d = buf.getChannelData(ch);
+          var lp = 0;
+          for (var i = 0; i < len; i++) {
+            var white = Math.random() * 2 - 1;
+            lp += alpha * (white - lp);
+            d[i] = lp * Math.exp(-3.5 * (i / len)) * 3.0; /* 3.0 补偿一极点低通的衰减 */
+          }
+        }
+        bellImpulse = buf;
+        return buf;
+      }
       function playBellTone() {
         try {
           var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -1604,7 +1629,7 @@
           if (audio.state === "suspended") { var p = audio.resume(); if (p && p.catch) p.catch(function () {}); }
           var now = audio.currentTime;
 
-          /* 连敲：先把上一记的余响在约 100 毫秒内淡出 */
+          /* 连敲：先把上一记的余响（干声与回响）在约 100 毫秒内淡出 */
           if (bellRing) {
             var old = bellRing;
             bellRing = null;
@@ -1612,11 +1637,18 @@
               old.bus.gain.cancelScheduledValues(now);
               old.bus.gain.setValueAtTime(old.bus.gain.value, now);
               old.bus.gain.linearRampToValueAtTime(0, now + 0.1);
+              if (old.wet) {
+                old.wet.gain.cancelScheduledValues(now);
+                old.wet.gain.setValueAtTime(old.wet.gain.value, now);
+                old.wet.gain.linearRampToValueAtTime(0, now + 0.1);
+              }
               old.stopAt(now + 0.12);
             } catch (e) {}
           }
 
-          /* 总线：各分音 → 本记总线（可淡出）→ 低通 1400 Hz → 主增益 → 输出 */
+          /* 总线：各分音 → 本记总线（可淡出）→ 低通 1400 Hz → 主增益 → 输出；
+             山谷回响并行一路：总线 → 卷积（2.8 秒脉冲）→ 湿声 0.30 → 回到低通前，
+             与干声一起过主增益，回响也受连敲淡出控制（湿声增益另存 bellRing.wet） */
           var bus = audio.createGain();
           bus.gain.value = 1;
           var masterFilter = audio.createBiquadFilter();
@@ -1624,10 +1656,17 @@
           masterFilter.frequency.value = 1400;
           masterFilter.Q.value = 0.4;
           var master = audio.createGain();
-          master.gain.value = 0.35;
+          master.gain.value = 0.40;
           bus.connect(masterFilter);
           masterFilter.connect(master);
           master.connect(audio.destination);
+          var convolver = audio.createConvolver();
+          convolver.buffer = makeBellImpulse(audio);
+          var wet = audio.createGain();
+          wet.gain.value = 0.30;
+          bus.connect(convolver);
+          convolver.connect(wet);
+          wet.connect(masterFilter);
 
           var nodes = [];
           BELL_PARTIALS.forEach(function (pr, idx) {
@@ -1690,6 +1729,7 @@
 
           bellRing = {
             bus: bus,
+            wet: wet,
             stopAt: function (t) {
               nodes.forEach(function (n) { try { n.stop(t); } catch (e) {} });
             }

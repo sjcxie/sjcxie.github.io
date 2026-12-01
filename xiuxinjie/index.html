@@ -1601,21 +1601,43 @@
         [3.36, 0.15, 1.2],
         [4.07, 0.08, 0.8]
       ];
+      /* 钟声其余参数，调音只改这里 */
+      var BELL = {
+        attack: 0.008,        /* 各分音起音秒数（避免咔哒） */
+        humLfoHz: 0.2,        /* hum 分音慢起伏的频率 */
+        humLfoDepth: 0.2,     /* hum 分音起伏深度（±20%） */
+        malletSec: 0.05,      /* 木杵闷响时长 */
+        malletLowpass: 400,   /* 木杵闷响低通 Hz */
+        malletGain: 0.18,     /* 木杵闷响增益 */
+        lowpass: 1400,        /* 主链低通 Hz */
+        lowpassQ: 0.4,
+        masterGain: 0.40,     /* 主增益 */
+        wetGain: 0.30,        /* 山谷回响湿声 */
+        reverbSec: 2.8,       /* 回响脉冲时长 */
+        reverbLowpass: 1200,  /* 回响脉冲低通 Hz */
+        reverbDecay: 3.5,     /* 回响脉冲衰减系数 exp(-k·t) */
+        reverbMakeup: 3.0,    /* 补偿一极点低通的衰减 */
+        limiterDb: -1,        /* 末端限幅阈值 */
+        limiterRatio: 20,
+        limiterAttack: 0.001,
+        limiterRelease: 0.1,
+        chokeSec: 0.1         /* 连敲时上一记的淡出秒数 */
+      };
       /* 山谷回响脉冲：2.8 秒立体声噪声，指数衰减（exp(-3.5·t)），
          生成时用一极点低通压到约 1200 Hz——回响闷、远、散开，不刺耳 */
       function makeBellImpulse(audio) {
         if (bellImpulse && bellImpulse.sampleRate === audio.sampleRate) return bellImpulse;
-        var dur = 2.8;
+        var dur = BELL.reverbSec;
         var len = Math.max(1, Math.floor(audio.sampleRate * dur));
         var buf = audio.createBuffer(2, len, audio.sampleRate);
-        var alpha = 1 - Math.exp(-2 * Math.PI * 1200 / audio.sampleRate);
+        var alpha = 1 - Math.exp(-2 * Math.PI * BELL.reverbLowpass / audio.sampleRate);
         for (var ch = 0; ch < 2; ch++) {
           var d = buf.getChannelData(ch);
           var lp = 0;
           for (var i = 0; i < len; i++) {
             var white = Math.random() * 2 - 1;
             lp += alpha * (white - lp);
-            d[i] = lp * Math.exp(-3.5 * (i / len)) * 3.0; /* 3.0 补偿一极点低通的衰减 */
+            d[i] = lp * Math.exp(-BELL.reverbDecay * (i / len)) * BELL.reverbMakeup;
           }
         }
         bellImpulse = buf;
@@ -1650,13 +1672,13 @@
             try {
               old.bus.gain.cancelScheduledValues(now);
               old.bus.gain.setValueAtTime(old.bus.gain.value, now);
-              old.bus.gain.linearRampToValueAtTime(0, now + 0.1);
+              old.bus.gain.linearRampToValueAtTime(0, now + BELL.chokeSec);
               if (old.wet) {
                 old.wet.gain.cancelScheduledValues(now);
                 old.wet.gain.setValueAtTime(old.wet.gain.value, now);
-                old.wet.gain.linearRampToValueAtTime(0, now + 0.1);
+                old.wet.gain.linearRampToValueAtTime(0, now + BELL.chokeSec);
               }
-              old.stopAt(now + 0.12);
+              old.stopAt(now + BELL.chokeSec + 0.02);
             } catch (e) {}
           }
 
@@ -1667,18 +1689,18 @@
           bus.gain.value = 1;
           var masterFilter = audio.createBiquadFilter();
           masterFilter.type = "lowpass";
-          masterFilter.frequency.value = 1400;
-          masterFilter.Q.value = 0.4;
+          masterFilter.frequency.value = BELL.lowpass;
+          masterFilter.Q.value = BELL.lowpassQ;
           var master = audio.createGain();
-          master.gain.value = 0.40;
+          master.gain.value = BELL.masterGain;
           /* 末端限幅：首拍干声与回响叠加时峰值会略超满幅，手机外放易破音；
              阈值 -1 dB、比例 20:1、1 毫秒起控，只压最响的那一下，余音基本不变 */
           var limiter = audio.createDynamicsCompressor();
-          limiter.threshold.value = -1;
+          limiter.threshold.value = BELL.limiterDb;
           limiter.knee.value = 0;
-          limiter.ratio.value = 20;
-          limiter.attack.value = 0.001;
-          limiter.release.value = 0.1;
+          limiter.ratio.value = BELL.limiterRatio;
+          limiter.attack.value = BELL.limiterAttack;
+          limiter.release.value = BELL.limiterRelease;
           bus.connect(masterFilter);
           masterFilter.connect(master);
           master.connect(limiter);
@@ -1686,7 +1708,7 @@
           var convolver = audio.createConvolver();
           convolver.buffer = makeBellImpulse(audio);
           var wet = audio.createGain();
-          wet.gain.value = 0.30;
+          wet.gain.value = BELL.wetGain;
           bus.connect(convolver);
           convolver.connect(wet);
           wet.connect(masterFilter);
@@ -1699,7 +1721,7 @@
             var g = audio.createGain();
             /* 约 8 毫秒起音，避免咔哒声；随后指数衰减 */
             g.gain.setValueAtTime(0, now);
-            g.gain.linearRampToValueAtTime(pr[1], now + 0.008);
+            g.gain.linearRampToValueAtTime(pr[1], now + BELL.attack);
             g.gain.exponentialRampToValueAtTime(0.0001, now + pr[2]);
             var head = g;
             if (idx === 0) {
@@ -1709,9 +1731,9 @@
               swell.gain.value = 1;
               var lfo = audio.createOscillator();
               lfo.type = "sine";
-              lfo.frequency.value = 0.2;
+              lfo.frequency.value = BELL.humLfoHz;
               var lfoDepth = audio.createGain();
-              lfoDepth.gain.value = 0.2;
+              lfoDepth.gain.value = BELL.humLfoDepth;
               lfo.connect(lfoDepth);
               lfoDepth.connect(swell.gain);
               lfo.start(now);
@@ -1730,7 +1752,7 @@
           });
 
           /* 敲击 · 木槌的闷响：约 50 毫秒噪声，过 400 Hz 低通，很轻 */
-          var noiseLen = Math.max(1, Math.floor(audio.sampleRate * 0.05));
+          var noiseLen = Math.max(1, Math.floor(audio.sampleRate * BELL.malletSec));
           var noiseBuf = audio.createBuffer(1, noiseLen, audio.sampleRate);
           var data = noiseBuf.getChannelData(0);
           for (var i = 0; i < noiseLen; i++) data[i] = Math.random() * 2 - 1;
@@ -1738,16 +1760,16 @@
           noise.buffer = noiseBuf;
           var noiseFilter = audio.createBiquadFilter();
           noiseFilter.type = "lowpass";
-          noiseFilter.frequency.value = 400;
+          noiseFilter.frequency.value = BELL.malletLowpass;
           var noiseGain = audio.createGain();
           noiseGain.gain.setValueAtTime(0, now);
-          noiseGain.gain.linearRampToValueAtTime(0.18, now + 0.008);
-          noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+          noiseGain.gain.linearRampToValueAtTime(BELL.malletGain, now + BELL.attack);
+          noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + BELL.malletSec);
           noise.connect(noiseFilter);
           noiseFilter.connect(noiseGain);
           noiseGain.connect(bus);
           noise.start(now);
-          noise.stop(now + 0.06);
+          noise.stop(now + BELL.malletSec + 0.01);
           nodes.push(noise);
 
           bellRing = {

@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <meta name="description" content="修心界 —— 体佛法师讲经听经台、每日开示、修行记录与开示小筑。台北贤首禅苑体佛法师《金刚经》《圆觉经》讲经与开示为主线，另设「同修共参」：梦参老和尚、圣严法师、南怀瑾、净界法师。" />
     <!-- PWA：可安装到主屏幕 -->
     <link rel="manifest" href="assets/manifest.webmanifest" />
-    <meta name="theme-color" content="#17121f" />
+    <meta name="theme-color" content="#efe4cb" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -21,18 +21,21 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" />
     <style>
       :root {
-        color-scheme: dark;
-        --bg: #17121f;
-        --surface: #221a30;
-        --surface-2: #2a2140;
-        --text: #e9e4f2;
-        --dim: #a79ec0;
-        --faint: #7e7398;
-        --border: #372d4d;
-        --accent: #8b7ab8;
-        --accent-soft: #b3a6d4;
-        --accent-deep: #4a3a6e;
-        --amber: #d9a75a;
+        /* 宣纸 · 墨 · 朱砂：与寺院晨光水墨画同一色系 */
+        color-scheme: light;
+        --bg: #f4ecda;
+        --surface: #fbf6ea;
+        --surface-2: #efe4cb;
+        --text: #3a2a1c;
+        --dim: #6b5641;
+        --faint: #8f7a5f;
+        --border: #dccba8;
+        --accent: #a8432f;
+        --accent-soft: #94392a;
+        --accent-deep: #a8432f;
+        --on-accent: #fbf1de;
+        --amber: #9a5f1c;
+        --ink-shadow: rgba(74, 50, 26, .22);
         --radius: 12px;
         --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
       }
@@ -50,7 +53,7 @@
       }
       .serif { font-family: var(--serif); }
       .wrap { max-width: 672px; margin: 0 auto; width: 100%; height: 100%; display: flex; flex-direction: column; }
-      main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 28px; }
+      main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 28px; background: linear-gradient(to bottom, #efe4cb, #e8dabb); }
       .px { padding-left: 20px; padding-right: 20px; }
       h2.sec-title { font-family: var(--serif); font-size: 18px; font-weight: 600; margin: 0; }
       .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -62,10 +65,10 @@
         background: transparent; transition: background .15s, color .15s;
         min-height: 40px;
       }
-      .chip.on { border-color: var(--accent); background: var(--accent-deep); color: var(--text); }
+      .chip.on { border-color: var(--accent); background: var(--accent-deep); color: var(--on-accent); }
       .chip.small { padding: 6px 14px; min-height: 36px; }
       .btn-primary {
-        border-radius: 999px; background: var(--accent-deep); color: var(--text);
+        border-radius: 999px; background: var(--accent-deep); color: var(--on-accent);
         padding: 10px 22px; font-size: 14px; font-weight: 500; min-height: 44px;
       }
       .btn-primary:disabled { opacity: .5; }
@@ -121,12 +124,12 @@
         flex-shrink: 0; border-radius: 999px; padding: 2px 8px; font-size: 12px;
         background: var(--surface-2); color: var(--dim);
       }
-      .platform.done { background: var(--accent-deep); color: var(--accent-soft); }
+      .platform.done { background: var(--accent-deep); color: var(--on-accent); }
       .lecture-format { font-size: 12px; color: var(--faint); margin: 4px 0 0; }
       .lecture-note { font-size: 14px; line-height: 1.7; color: var(--dim); margin: 8px 0 0; }
       .lecture-actions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
       .listen-btn {
-        border-radius: 999px; background: var(--accent-deep); color: var(--text);
+        border-radius: 999px; background: var(--accent-deep); color: var(--on-accent);
         padding: 6px 16px; font-size: 14px; text-decoration: none; display: inline-block;
       }
       .done-toggle { font-size: 14px; color: var(--dim); padding: 6px 0; }
@@ -147,9 +150,10 @@
         aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
         border-radius: 8px; font-size: 14px; color: var(--dim);
       }
-      .cal-day.practiced { background: var(--accent-deep); color: var(--text); }
+      .cal-day.practiced { background: var(--accent-deep); color: var(--on-accent); }
       .cal-day.today { border: 1px solid var(--amber); color: var(--text); }
       .cal-day .dot { width: 4px; height: 4px; border-radius: 999px; background: var(--amber); margin-top: 2px; }
+      .cal-day.practiced .dot { background: var(--on-accent); }
       .cal-nav-btn { border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 14px; color: var(--dim); min-height: 32px; }
       .cal-nav-btn:disabled { opacity: .4; }
 
@@ -175,7 +179,7 @@
       .quote-actions .edit { color: var(--accent-soft); }
       .quote-actions .del { color: var(--faint); }
       .edit-actions { display: flex; gap: 8px; margin-top: 8px; }
-      .edit-actions .save { border-radius: 999px; background: var(--accent-deep); padding: 6px 16px; font-size: 14px; color: var(--text); }
+      .edit-actions .save { border-radius: 999px; background: var(--accent-deep); padding: 6px 16px; font-size: 14px; color: var(--on-accent); }
       .edit-actions .cancel { border-radius: 999px; border: 1px solid var(--border); padding: 6px 16px; font-size: 14px; color: var(--dim); }
 
       .empty { padding: 16px 0; font-size: 14px; line-height: 1.8; color: var(--dim); }
@@ -188,7 +192,7 @@
       .breath-stage { display:flex; flex-direction:column; align-items:center; padding: 20px 0 8px; }
       .breath-circle {
         width: 168px; height: 168px; border-radius: 999px;
-        background: radial-gradient(circle at 50% 42%, #5a4a86 0%, #4a3a6e 58%, #3a2d58 100%);
+        background: radial-gradient(circle at 50% 42%, #fdf5e4 0%, #f1dfbd 58%, #e6cc9e 100%);
         border: 1px solid var(--accent);
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
         transition: transform 1s linear;
@@ -224,7 +228,7 @@
         pointer-events: auto; max-width: 672px; margin: 0 auto;
         display: flex; align-items: center; gap: 12px;
         background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-        padding: 12px 14px; box-shadow: 0 10px 32px rgba(0,0,0,.45);
+        padding: 12px 14px; box-shadow: 0 10px 32px var(--ink-shadow);
       }
       .install-card img { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; }
       .install-card .it { flex: 1; min-width: 0; }
@@ -233,7 +237,7 @@
       .install-card .it .t2 { font-size: 13px; color: var(--dim); line-height: 1.5; margin-top: 2px; }
       .install-card .it .t2 .share-glyph { color: var(--accent-soft); font-weight: 600; }
       .install-go {
-        flex-shrink: 0; border-radius: 999px; background: var(--amber); color: #241a08;
+        flex-shrink: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent);
         padding: 9px 18px; font-size: 14px; font-weight: 600; min-height: 40px;
       }
       .install-close {
@@ -268,7 +272,7 @@
       }
       .morning-steps-preview b { color: var(--text); font-weight: 600; }
       .morning-start-btn {
-        width: 100%; margin-top: 16px; border-radius: 999px; background: var(--amber); color: #241a08;
+        width: 100%; margin-top: 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
         font-size: 16px; font-weight: 700; padding: 13px 20px; min-height: 52px;
       }
       .morning-intention-saved {
@@ -300,7 +304,7 @@
       .morning-exit { font-size: 13px; color: var(--faint); padding: 8px 6px; text-decoration: underline; text-underline-offset: 3px; }
       .morning-done-icon {
         width: 52px; height: 52px; border-radius: 999px; margin: 4px auto 0;
-        background: var(--accent-deep); color: var(--amber); display: flex; align-items: center; justify-content: center;
+        background: var(--accent-deep); color: var(--on-accent); display: flex; align-items: center; justify-content: center;
         font-size: 26px; font-family: var(--serif);
       }
 
@@ -308,6 +312,8 @@
       #temple-view {
         position: relative; flex: 1 1 auto; min-height: 0;
         overflow: hidden; background: #ece0c2;
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
       }
       #temple-cam { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
       #temple-world { position: relative; width: 720px; height: 1440px; cursor: pointer; }
@@ -376,15 +382,19 @@
         justify-content: center; gap: 8px; margin-top: 12px; padding: 0 16px;
       }
       .prompt-btn {
-        border-radius: 999px; background: var(--amber); color: #241a08;
-        padding: 10px 24px; font-size: 14px; font-weight: 500; min-height: 44px;
-        box-shadow: 0 4px 14px rgba(0,0,0,.35);
+        border-radius: 999px; background: rgba(251,246,234,.94); color: #5a3a22;
+        border: 1px solid #c9a978;
+        padding: 10px 24px; font-family: var(--serif); font-size: 15px; font-weight: 600;
+        letter-spacing: .12em; min-height: 44px;
+        box-shadow: 0 2px 10px var(--ink-shadow);
       }
+      .prompt-btn:first-child { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
       .prompt-btn:disabled { opacity: .5; }
-      .prompt-zone.compact .prompt-btn { padding-left: 14px; padding-right: 14px; }
+      .prompt-zone.compact { gap: 6px; padding: 0 8px; }
+      .prompt-zone.compact .prompt-btn { padding-left: 12px; padding-right: 12px; font-size: 14px; letter-spacing: .04em; }
       .prompt-btn.on {
-        background: var(--surface-2); color: var(--amber);
-        border: 1px solid var(--amber); box-shadow: none;
+        background: transparent; color: var(--accent);
+        border: 1px solid var(--accent); box-shadow: none;
       }
       .prompt-hint { text-align: center; font-size: 14px; color: var(--faint); margin: 0; }
       .prompt-note { text-align: center; font-size: 14px; color: var(--dim); margin: 0; }
@@ -421,13 +431,13 @@
         position: fixed; inset: 0; z-index: 50;
         display: flex; align-items: center; justify-content: center;
         padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-        background: rgba(13, 9, 20, .62);
+        background: rgba(58, 40, 22, .40); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
       }
       .panel-card {
         background: var(--bg); border: 1px solid var(--border); border-radius: 18px;
         width: min(92vw, 620px); max-height: 85dvh;
         display: flex; flex-direction: column; overflow: hidden;
-        box-shadow: 0 20px 56px rgba(0,0,0,.55);
+        box-shadow: 0 20px 50px rgba(58, 40, 22, .32);
       }
       .panel-head {
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -441,13 +451,13 @@
         position: fixed; inset: 0; z-index: 46;
         display: flex; align-items: center; justify-content: center;
         padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-        background: rgba(13, 9, 20, .62);
+        background: rgba(58, 40, 22, .40); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
       }
       .modal-card {
         background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
         width: min(92vw, 480px); max-height: 85dvh;
         display: flex; flex-direction: column; overflow: hidden;
-        box-shadow: 0 20px 56px rgba(0,0,0,.55);
+        box-shadow: 0 20px 50px rgba(58, 40, 22, .32);
       }
       .modal-head {
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -2229,7 +2239,7 @@
             if (sitLogged) {
               h += '<p style="margin:16px 0 0;font-size:14px;color:var(--amber);">✓ 已记入修行记录（禅坐 · ' + sitMinutes + " 分钟）</p>";
             } else {
-              h += '<button type="button" class="btn-primary" data-action="sit-log" aria-label="把这次' + sitMinutes + '分钟禅坐记入修行记录" style="margin-top:16px;background:var(--amber);color:#241a08;font-weight:600;">一键记入修行记录 · ' + sitMinutes + " 分钟</button>";
+              h += '<button type="button" class="btn-primary" data-action="sit-log" aria-label="把这次' + sitMinutes + '分钟禅坐记入修行记录" style="margin-top:16px;background:var(--accent);color:var(--on-accent);font-weight:600;">一键记入修行记录 · ' + sitMinutes + " 分钟</button>";
             }
             h += '<div style="margin-top:12px;"><button type="button" class="btn-ghost" data-action="sit-exit" aria-label="回到禅坐处">回到蒲团边</button></div>';
           }

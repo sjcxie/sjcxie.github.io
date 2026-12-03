@@ -578,7 +578,7 @@
       }
       .bell-verse.show { opacity: 1; transform: translate(-50%, 0); }
       .bell-verse p { margin: 0; }
-      .bell-verse .v { font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: .08em; white-space: nowrap; color: #3a2a1c; text-shadow: 0 0 14px rgba(251,246,234,.95), 0 0 3px rgba(251,246,234,.9); }
+      .bell-verse .v { font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: .08em; white-space: nowrap; line-height: 1.6; color: #3a2a1c; text-shadow: 0 0 14px rgba(251,246,234,.95), 0 0 3px rgba(251,246,234,.9); }
       .bell-verse .s { font-size: 12px; letter-spacing: .2em; color: #6b5641; margin-top: 8px; text-shadow: 0 0 8px rgba(251,246,234,.95); }
       body.tod-night .bell-verse, body.tod-night .letgo-float { background: radial-gradient(ellipse at center, rgba(20,24,44,.6) 0%, rgba(20,24,44,.3) 50%, rgba(20,24,44,0) 72%); }
       body.tod-night .bell-verse .v { color: #f6efdc; text-shadow: 0 0 16px rgba(20,24,44,.95); }
@@ -2674,7 +2674,7 @@
       /* ============ 敲钟 · 交给钟声 ============
          写下此刻压在心上的一件事（可不写），钟一响，字随声波一个个散去，
          再浮出《叩钟偈》开头三句。写下的字只在这一刻，不存任何地方。 */
-      var BELL_VERSE = { text: "闻钟声，烦恼轻，智慧长。", source: "早课叩钟偈" };
+      var BELL_VERSE = { lines: ["闻钟声，烦恼轻；", "智慧长，菩提生。"], source: "早课叩钟偈" }; /* 与来源逐字一致，分两行显示 */
       var letgoOpen = false;
       var letgoTimers = [];
       function renderLetgoZone() {
@@ -2710,7 +2710,7 @@
           var v = document.createElement("div");
           v.className = "bell-verse";
           v.setAttribute("aria-live", "polite");
-          v.innerHTML = '<p class="v">' + esc(BELL_VERSE.text) + '</p><p class="s">—— ' + esc(BELL_VERSE.source) + "</p>";
+          v.innerHTML = '<p class="v">' + BELL_VERSE.lines.map(esc).join("<br />") + '</p><p class="s">—— ' + esc(BELL_VERSE.source) + "</p>";
           document.body.appendChild(v);
           requestAnimationFrame(function () { v.classList.add("show"); });
           letgoTimers.push(setTimeout(function () { v.classList.remove("show"); }, 4200));

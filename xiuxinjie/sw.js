@@ -1,4 +1,4 @@
-const CACHE = 'xiuxinjie-v17';
+const CACHE = 'xiuxinjie-v18';
 const PRECACHE = [
   './',
   './index.html',

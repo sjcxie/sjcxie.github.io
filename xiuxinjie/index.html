@@ -541,6 +541,49 @@
       body.tod-night main { background: linear-gradient(to bottom, #262a45, #1c1f33); transition: background 2.5s; }
       body.tod-night .prompt-hint, body.tod-night .prompt-note { color: #b9b6cc; }
 
+      /* ============ 敲钟 · 交给钟声 ============ */
+      .fx-ring.big { border-width: 3px; animation: fx-ring-big 3.6s cubic-bezier(.2,.6,.3,1) both; }
+      @keyframes fx-ring-big {
+        0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; }
+        10% { opacity: .95; }
+        100% { transform: translate(-50%, -50%) scale(6.5); opacity: 0; }
+      }
+      .bell-shake { animation: bell-shake .7s ease-out; }
+      @keyframes bell-shake {
+        0%, 100% { transform: translate(0, 0); }
+        15% { transform: translate(-2px, 1px); }
+        30% { transform: translate(2px, -1px); }
+        50% { transform: translate(-1px, 0); }
+        70% { transform: translate(1px, 0); }
+      }
+      .letgo-float {
+        position: fixed; left: 50%; top: 30%; z-index: 47; transform: translateX(-50%);
+        width: min(84vw, 420px); text-align: center; pointer-events: none; padding: 18px 0;
+        background: radial-gradient(ellipse at center, rgba(251,246,234,.7) 0%, rgba(251,246,234,.35) 50%, rgba(251,246,234,0) 72%);
+        font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.7; color: #3a2a1c;
+        text-shadow: 0 0 12px rgba(251,246,234,.95), 0 0 3px rgba(251,246,234,.9);
+      }
+      body.tod-night .letgo-float { color: #f6efdc; text-shadow: 0 0 14px rgba(20,24,44,.9); }
+      .letgo-float span { display: inline-block; animation: letgo-in .6s ease-out both, letgo-out 2.6s ease-in forwards; }
+      @keyframes letgo-in { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: blur(0); } }
+      @keyframes letgo-out {
+        0% { opacity: 1; filter: blur(0); transform: translate(0, 0) rotate(0); }
+        100% { opacity: 0; filter: blur(7px); transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+      }
+      .bell-verse {
+        position: fixed; left: 50%; top: 32%; z-index: 47; transform: translate(-50%, 6px);
+        width: min(92vw, 420px); text-align: center; pointer-events: none; opacity: 0; padding: 22px 0;
+        background: radial-gradient(ellipse at center, rgba(251,246,234,.82) 0%, rgba(251,246,234,.5) 45%, rgba(251,246,234,0) 72%);
+        transition: opacity 1.4s ease, transform 1.4s ease;
+      }
+      .bell-verse.show { opacity: 1; transform: translate(-50%, 0); }
+      .bell-verse p { margin: 0; }
+      .bell-verse .v { font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: .08em; white-space: nowrap; color: #3a2a1c; text-shadow: 0 0 14px rgba(251,246,234,.95), 0 0 3px rgba(251,246,234,.9); }
+      .bell-verse .s { font-size: 12px; letter-spacing: .2em; color: #6b5641; margin-top: 8px; text-shadow: 0 0 8px rgba(251,246,234,.95); }
+      body.tod-night .bell-verse, body.tod-night .letgo-float { background: radial-gradient(ellipse at center, rgba(20,24,44,.6) 0%, rgba(20,24,44,.3) 50%, rgba(20,24,44,0) 72%); }
+      body.tod-night .bell-verse .v { color: #f6efdc; text-shadow: 0 0 16px rgba(20,24,44,.95); }
+      body.tod-night .bell-verse .s { color: #c9c3d8; text-shadow: 0 0 8px rgba(20,24,44,.95); }
+
       /* ============ 开场：「修心界」从雾里淡出（每次打开一次，点按即跳过） ============ */
       .intro {
         position: fixed; inset: 0; z-index: 60;
@@ -606,7 +649,8 @@
         * { transition: none !important; }
         .temple-mist, .temple-mist-slow, .temple-smoke, .temple-glow,
         .smoke-rise, .smoke-drift, .ray-shimmer, .cat-marker,
-        .intro-title, .intro-rule, .intro-sub, .gk-seal, .tod-star { animation: none !important; }
+        .intro-title, .intro-rule, .intro-sub, .gk-seal, .tod-star, .bell-shake { animation: none !important; }
+        .letgo-float span { animation: letgo-in .6s ease-out both !important; }
         .fx { display: none !important; }
       }
     </style>
@@ -2030,6 +2074,7 @@
         h += '<div id="sit-zone"></div>';
         h += '<div id="plaque-zone"></div>';
         h += '<div id="rijian-zone"></div>';
+        h += '<div id="letgo-zone"></div>';
         /* 世界里打开的全屏面板 */
         h += '<div class="panel-overlay" id="panel-overlay" role="dialog" aria-modal="true" hidden>' +
           '<div class="panel-card"><div class="panel-head"><h2 class="panel-title" id="panel-title"></h2>' +
@@ -2626,10 +2671,86 @@
         if (meta) meta.setAttribute("content", TOD_THEME[tod]);
       }
 
+      /* ============ 敲钟 · 交给钟声 ============
+         写下此刻压在心上的一件事（可不写），钟一响，字随声波一个个散去，
+         再浮出《叩钟偈》开头三句。写下的字只在这一刻，不存任何地方。 */
+      var BELL_VERSE = { text: "闻钟声，烦恼轻，智慧长。", source: "早课叩钟偈" };
+      var letgoOpen = false;
+      var letgoTimers = [];
+      function renderLetgoZone() {
+        var zone = document.getElementById("letgo-zone");
+        if (!zone) return;
+        if (!letgoOpen) { zone.innerHTML = ""; return; }
+        var h = '<div class="zone-modal"><div class="modal-card" role="dialog" aria-modal="true" aria-label="交给钟声">';
+        h += '<div class="modal-head"><h2 class="panel-title">交给钟声</h2><button type="button" class="btn-ghost" data-action="letgo-close" aria-label="回到禅寺">回到禅寺</button></div>';
+        h += '<div class="modal-body"><p class="dim" style="margin:0;">写下此刻压在心上的一件事。钟声响起，它会跟着声音散开。<br />写下的字不会被保存。</p>';
+        h += '<label class="sr-only" for="letgo-text">心里的一件事</label><textarea id="letgo-text" rows="2" maxlength="40" placeholder="比如：明天的事，想到就睡不着……" style="margin-top:12px;"></textarea></div>';
+        h += '<div class="modal-foot" style="display:flex;gap:10px;justify-content:center;"><button type="button" class="btn-primary" data-action="letgo-ring">敲响，放下</button></div>';
+        h += "</div></div>";
+        zone.innerHTML = h;
+        var ta = document.getElementById("letgo-text");
+        if (ta) ta.focus();
+      }
+      function clearLetgo() {
+        letgoTimers.forEach(function (t) { clearTimeout(t); });
+        letgoTimers = [];
+        document.querySelectorAll(".letgo-float, .bell-verse").forEach(function (n) { n.remove(); });
+      }
+      function bellImpact() {
+        var view = document.getElementById("temple-view");
+        if (view && !prefersReducedMotion()) {
+          view.classList.remove("bell-shake");
+          void view.offsetWidth;
+          view.classList.add("bell-shake");
+        }
+        try { if (navigator.vibrate) navigator.vibrate(28); } catch (e) { /* 无震动 */ }
+      }
+      function showBellVerse(delayMs) {
+        letgoTimers.push(setTimeout(function () {
+          var v = document.createElement("div");
+          v.className = "bell-verse";
+          v.setAttribute("aria-live", "polite");
+          v.innerHTML = '<p class="v">' + esc(BELL_VERSE.text) + '</p><p class="s">—— ' + esc(BELL_VERSE.source) + "</p>";
+          document.body.appendChild(v);
+          requestAnimationFrame(function () { v.classList.add("show"); });
+          letgoTimers.push(setTimeout(function () { v.classList.remove("show"); }, 4200));
+          letgoTimers.push(setTimeout(function () { v.remove(); }, 5800));
+        }, delayMs));
+      }
+      function letGoAndRing(text) {
+        clearLetgo();
+        text = (text || "").trim().slice(0, 40);
+        var outAt = 900; /* 先让字停一下，钟响后再散 */
+        if (text) {
+          var f = document.createElement("div");
+          f.className = "letgo-float";
+          f.setAttribute("aria-hidden", "true");
+          var chars = Array.from(text);
+          var h = "";
+          chars.forEach(function (ch, i) {
+            var dx = (Math.random() * 80 - 40).toFixed(0) + "px";
+            var dy = (-40 - Math.random() * 90).toFixed(0) + "px";
+            var rot = (Math.random() * 40 - 20).toFixed(0) + "deg";
+            var delay = (outAt + i * 70) / 1000;
+            h += '<span style="--dx:' + dx + ";--dy:" + dy + ";--rot:" + rot + ";animation-delay:0s," + delay.toFixed(2) + 's;">' + (ch === " " ? "&nbsp;" : esc(ch)) + "</span>";
+          });
+          f.innerHTML = h;
+          document.body.appendChild(f);
+          var total = outAt + chars.length * 70 + 2700;
+          letgoTimers.push(setTimeout(function () { f.remove(); }, total));
+          letgoTimers.push(setTimeout(function () { ringBell(); }, outAt - 250));
+          showBellVerse(Math.max(2400, total - 900));
+        } else {
+          ringBell();
+          showBellVerse(1600);
+        }
+        countView("/letgo");
+      }
+
       /* ============ 仪式回应 ============ */
       /* 画里的光：坐标是世界坐标（与画同尺），层级与旁边的景物一致 */
       var RITUAL_FX = {
-        bell: { x: 118, y: 765, z: 760, rings: 3, bloom: false } /* 层级低于猫，光圈从猫身后散开 */,
+        bell: { x: 118, y: 765, z: 760, rings: 5, bloom: true, ringCls: "fx-ring big", gap: 0.45 } /* 层级低于猫，声波从猫身后荡满庭院 */,
         incense: { x: 374, y: 788, z: 906, rings: 1, bloom: true },
         lamp: { x: 360, y: 516, z: 661, rings: 1, bloom: true }
       };
@@ -2660,10 +2781,10 @@
             el.style.zIndex = String(cfg.z);
             if (delay) el.style.animationDelay = delay + "s";
             world.appendChild(el);
-            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, (delay + 3.2) * 1000);
+            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, (delay + 4) * 1000);
           };
           if (cfg.bloom) add("fx-bloom", 0);
-          for (var i = 0; i < cfg.rings; i++) add("fx-ring", 0.15 + i * 0.55);
+          for (var i = 0; i < cfg.rings; i++) add(cfg.ringCls || "fx-ring", 0.15 + i * (cfg.gap || 0.55));
         }
         showRitualToast(RITUAL_WORDS[kind]);
       }
@@ -2697,6 +2818,7 @@
       function ringBell() {
         playBellTone();
         playRitualFx("bell");
+        bellImpact();
         markGongkeStep("bell");
         showCaption = true;
         renderPromptZone();
@@ -2713,7 +2835,8 @@
         var lamp = lampLitToday(todayStr);
         var h = "";
         if (nearSpot === "bell") {
-          h = '<button type="button" class="prompt-btn" data-action="t-bell" aria-label="敲一下大钟">敲钟</button>';
+          h = '<button type="button" class="prompt-btn" data-action="t-bell" aria-label="敲一下大钟">敲钟</button>' +
+            '<button type="button" class="prompt-btn" data-action="letgo-open" aria-label="写下一件心事，交给钟声">交给钟声</button>';
         } else if (nearSpot === "burner") {
           h = '<button type="button" class="prompt-btn' + (incense ? " on" : "") + '" data-action="t-incense" aria-pressed="' + incense + '" aria-label="' + (incense ? "今日已上香，轻点撤回" : "在香炉前上香") + '">' + (incense ? "已上香 · 撤回" : "上香") + "</button>";
         } else if (nearSpot === "gate") {
@@ -3193,6 +3316,20 @@
           state.logs = state.logs.filter(function (l) { return l.id !== did; });
           if (editingLogId === did) editingLogId = null;
           saveState(); render();
+        } else if (action === "letgo-open") {
+          primeBellAudio();
+          letgoOpen = true;
+          renderLetgoZone();
+        } else if (action === "letgo-close") {
+          letgoOpen = false;
+          renderLetgoZone();
+        } else if (action === "letgo-ring") {
+          primeBellAudio();
+          var lt = document.getElementById("letgo-text");
+          var ltxt = lt ? lt.value : "";
+          letgoOpen = false;
+          renderLetgoZone();
+          letGoAndRing(ltxt);
         } else if (action === "rijian-open") {
           if (panel) setPanel(null);
           rijianOpen = true;

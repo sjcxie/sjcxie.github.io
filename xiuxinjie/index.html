@@ -511,6 +511,13 @@
       .gkg-makeup { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--bg); font-size: 13px; line-height: 1.7; color: var(--dim); }
       .gkg-makeup .btn-primary { margin-top: 8px; }
 
+      /* ============ 禅心日签 ============ */
+      .rj-preview { display: block; width: auto; max-width: 100%; max-height: 40dvh; margin: 0 auto; border-radius: 10px; box-shadow: 0 6px 20px var(--ink-shadow); background: var(--surface-2); aspect-ratio: 3 / 4; }
+      .rj-sources { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+      .rj-mine { margin-top: 10px; }
+      .rj-foot { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+      .rj-hint { text-align: center; font-size: 12px; color: var(--faint); margin: 8px 0 0; }
+
       /* ============ 开场：「修心界」从雾里淡出（每次打开一次，点按即跳过） ============ */
       .intro {
         position: fixed; inset: 0; z-index: 60;
@@ -568,7 +575,8 @@
         transition: opacity .6s ease, transform .6s ease;
       }
       .temple-toast.show { opacity: 1; transform: translate(-50%, 0); }
-      .panel-overlay:not([hidden]) ~ .temple-toast { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); }
+      .panel-overlay:not([hidden]) ~ .temple-toast,
+      body:has(.zone-modal) .temple-toast { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); }
 
       [hidden] { display: none !important; }
       @media (prefers-reduced-motion: reduce) {
@@ -786,7 +794,7 @@
       /* ============ 本地保存（只存在访问者自己的浏览器里） ============ */
 
       var STORE_KEY = "jing-shen-shi-jie-gongkai-v1";
-      var state = { logs: [], quotes: [], doneLectureIds: [], talkFavIds: [], myTalks: [], reframes: [], morningIntentions: {}, morningLoggedDates: [], templeDays: [], plaques: [], gongkeDays: [], gongkeMakeups: [] };
+      var state = { logs: [], quotes: [], doneLectureIds: [], talkFavIds: [], myTalks: [], reframes: [], morningIntentions: {}, morningLoggedDates: [], templeDays: [], plaques: [], gongkeDays: [], gongkeMakeups: [], zenLines: {} };
 
       function loadState() {
         try {
@@ -807,6 +815,7 @@
           /* 今日功课 · 功过格：新字段，老访客没有时用空默认 */
           if (parsed && Array.isArray(parsed.gongkeDays)) state.gongkeDays = parsed.gongkeDays;
           if (parsed && Array.isArray(parsed.gongkeMakeups)) state.gongkeMakeups = parsed.gongkeMakeups;
+          if (parsed && parsed.zenLines && typeof parsed.zenLines === "object" && !Array.isArray(parsed.zenLines)) state.zenLines = parsed.zenLines;
         } catch (e) { /* 存储不可用时静默降级为内存状态 */ }
       }
       function saveState() {
@@ -1987,6 +1996,7 @@
         h += '<div id="altar-zone"></div>';
         h += '<div id="sit-zone"></div>';
         h += '<div id="plaque-zone"></div>';
+        h += '<div id="rijian-zone"></div>';
         /* 世界里打开的全屏面板 */
         h += '<div class="panel-overlay" id="panel-overlay" role="dialog" aria-modal="true" hidden>' +
           '<div class="panel-card"><div class="panel-head"><h2 class="panel-title" id="panel-title"></h2>' +
@@ -2277,15 +2287,17 @@
         var st = gongkeStepsToday(todayStr);
         var done = gongkeDoneOn(todayStr);
         var streak = gongkeStreak(todayStr);
-        var h = '<span class="gk-label">' + (done ? "今日功课圆满" : "今日功课") + '</span><span class="gk-seals">';
+        var h = '<span class="gk-label">' + (done ? "功课圆满" : "今日功课") + '</span><span class="gk-seals">';
         GONGKE_STEPS.forEach(function (s) {
           var on = st[s.id] || done;
           h += '<span class="gk-seal' + (on ? " on" : "") + (on && gkJustStamped !== s.id ? " static" : "") + '">' + s.seal + "</span>";
         });
         h += "</span>";
         if (streak > 0) h += '<span class="gk-streak">连续 ' + streak + " 日</span>";
+        if (done) h += '<span class="gk-streak">· 日签</span>';
         bar.innerHTML = h;
-        bar.setAttribute("aria-label", "今日功课：" + GONGKE_STEPS.map(function (s) { return s.label + ((st[s.id] || done) ? "已做" : "未做"); }).join("，") + (streak > 0 ? "，连续 " + streak + " 日" : "") + "。点开功德簿");
+        bar.setAttribute("data-action", done ? "rijian-open" : "open-panel");
+        bar.setAttribute("aria-label", "今日功课：" + GONGKE_STEPS.map(function (s) { return s.label + ((st[s.id] || done) ? "已做" : "未做"); }).join("，") + (streak > 0 ? "，连续 " + streak + " 日" : "") + (done ? "。点开生成今日日签" : "。点开功德簿"));
         gkJustStamped = null;
       }
       function renderGongkeLedger(todayStr) {
@@ -2311,6 +2323,9 @@
         });
         h += "</div>";
         var nm = nextMilestone(streak);
+        h += doneToday
+          ? '<button type="button" class="btn-primary" data-action="rijian-open" style="margin-top:12px;width:100%;">生成今日禅心日签</button>'
+          : '<button type="button" class="btn-primary" disabled style="margin-top:12px;width:100%;">做完今日功课，就能生成日签</button>';
         if (doneToday) h += '<p class="gkg-next">今日已记一功。' + (nm ? "再连续 " + (nm.n - streak) + " 日，" + nm.reward.replace("了", "") + "。" : "") + "</p>";
         else h += '<p class="gkg-next">上香、敲钟，再到蒲团上静坐一会儿（1 分钟也算），今日就记一功。' + (nm && streak > 0 ? "再连续 " + (nm.n - streak) + " 日，" + nm.reward.replace("了", "") + "。" : "") + "</p>";
         /* 补签 */
@@ -2339,6 +2354,191 @@
         }
         h += "</div></section>";
         return h;
+      }
+
+      /* ============ 禅心日签：做完今日功课后，生成一张 3:4 竖图，可保存、可分享 ============
+         话的来源：今日开示（目录里已核实出处）/ 自己收藏的开示（原样带出处）/ 自己写一句（署「我的禅心」）。 */
+      var rijianOpen = false;
+      var rijianSource = "fayu";
+      var rijianFavIdx = 0;
+      var rijianTimer = null;
+      var rijianBlob = null;
+      var CN_NUM = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+      function cnNumber(n) {
+        if (n <= 10) return CN_NUM[n];
+        if (n < 20) return "十" + CN_NUM[n - 10];
+        return CN_NUM[Math.floor(n / 10)] + "十" + (n % 10 ? CN_NUM[n % 10] : "");
+      }
+      function rijianLine(todayStr) {
+        if (rijianSource === "mine") {
+          var mine = (state.zenLines[todayStr] || "").trim();
+          return { text: mine || "写一句此刻心里的话", source: "我的禅心", placeholder: !mine };
+        }
+        if (rijianSource === "fav" && state.quotes.length > 0) {
+          var q = state.quotes[((rijianFavIdx % state.quotes.length) + state.quotes.length) % state.quotes.length];
+          return { text: q.text, source: q.source || "" };
+        }
+        var f = dailyFayu(new Date());
+        return { text: f.text, source: f.source };
+      }
+      function rijianSeal(streak) {
+        if (streak >= 108) return "百八";
+        if (streak >= 49) return "七七";
+        if (streak >= 21) return "三七";
+        if (streak >= 7) return "七日";
+        return "";
+      }
+      function wrapCJK(ctx, text, maxW) {
+        var lines = [], cur = "";
+        for (var i = 0; i < text.length; i++) {
+          var ch = text[i];
+          var next = cur + ch;
+          /* 标点不放行首 */
+          if (ctx.measureText(next).width > maxW && cur && "，。；：、！？」』）".indexOf(ch) === -1) { lines.push(cur); cur = ch; }
+          else cur = next;
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      }
+      function drawRijian(todayStr) {
+        var W = 1080, H = 1440;
+        var cv = document.createElement("canvas");
+        cv.width = W; cv.height = H;
+        var ctx = cv.getContext("2d");
+        ctx.fillStyle = "#f4ecda"; ctx.fillRect(0, 0, W, H);
+        /* 寺院画面：取庭院中段（钟亭、香炉、牌架），下缘化进纸色 */
+        var bg = document.querySelector("#temple-world > img");
+        var PH = 900;
+        if (bg && bg.naturalWidth) {
+          var k = bg.naturalWidth / WORLD_W;
+          ctx.drawImage(bg, 0, 330 * k, WORLD_W * k, 600 * k, 0, 0, W, PH);
+        }
+        var g = ctx.createLinearGradient(0, PH - 300, 0, PH);
+        g.addColorStop(0, "rgba(244,236,218,0)"); g.addColorStop(1, "rgba(244,236,218,1)");
+        ctx.fillStyle = g; ctx.fillRect(0, PH - 300, W, 300);
+        /* 猫：坐在画面右下 */
+        var cat = document.getElementById("cat-idle");
+        if (cat && cat.naturalWidth) {
+          var ch = 250, cw = ch * cat.naturalWidth / cat.naturalHeight;
+          ctx.drawImage(cat, W - 110 - cw, PH - 330, cw, ch);
+        }
+        var serif = '"Noto Serif SC", "Songti SC", "STSong", serif';
+        var d = parseDateStr(todayStr);
+        var streak = gongkeStreak(todayStr);
+        var line = rijianLine(todayStr);
+        /* 日期与第几日 */
+        ctx.fillStyle = "#a8432f";
+        ctx.font = "600 32px " + serif;
+        ctx.textBaseline = "alphabetic";
+        var kicker = cnNumber(d.getMonth() + 1) + "月" + cnNumber(d.getDate()) + "日 · 周" + WEEKDAYS[d.getDay()] + "　　今日功课 · 连续第 " + streak + " 日";
+        ctx.fillText(kicker, 90, PH - 20);
+        /* 那句话 */
+        ctx.fillStyle = line.placeholder ? "#b3a084" : "#3a2a1c";
+        ctx.font = "600 60px " + serif;
+        var lines = wrapCJK(ctx, line.text, W - 180).slice(0, 5);
+        var y = PH + 90;
+        lines.forEach(function (l) { ctx.fillText(l, 90, y); y += 92; });
+        if (line.source) {
+          ctx.fillStyle = "#6b5641";
+          ctx.font = "400 32px " + serif;
+          ctx.fillText("—— " + line.source, 90, y + 6);
+        }
+        /* 落款：修心界小印 + 网址 */
+        var sy = H - 150;
+        ctx.fillStyle = "#a8432f";
+        ctx.fillRect(90, sy, 78, 96);
+        ctx.fillStyle = "#fbf1de";
+        ctx.font = "600 26px " + serif;
+        ["修", "心", "界"].forEach(function (c, i) { ctx.fillText(c, 116, sy + 30 + i * 28); });
+        ctx.fillStyle = "#3a2a1c";
+        ctx.font = "600 30px " + serif;
+        ctx.fillText("修心界 · 每日功课", 196, sy + 40);
+        ctx.fillStyle = "#8f7a5f";
+        ctx.font = "400 24px " + serif;
+        ctx.fillText("sjcxie.github.io/xiuxinjie", 196, sy + 82);
+        /* 连续里程碑的朱印 */
+        var seal = rijianSeal(streak);
+        if (seal) {
+          ctx.save();
+          ctx.translate(W - 170, sy + 46);
+          ctx.rotate(-0.2);
+          ctx.strokeStyle = "#a8432f"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "#a8432f";
+          ctx.font = "600 36px " + serif;
+          ctx.textAlign = "center";
+          ctx.fillText(seal, 0, 13);
+          ctx.restore();
+        }
+        return cv;
+      }
+      function refreshRijianImage() {
+        var img = document.getElementById("rijian-img");
+        if (!img) return;
+        var todayStr = toDateStr(new Date());
+        var line = rijianLine(todayStr);
+        var paint = function () {
+          var cv = drawRijian(todayStr);
+          img.src = cv.toDataURL("image/jpeg", 0.9);
+          rijianBlob = null;
+          if (cv.toBlob) cv.toBlob(function (b) { rijianBlob = b; }, "image/jpeg", 0.92);
+        };
+        paint();
+        /* 字体若刚到，再画一次 */
+        try {
+          if (document.fonts && document.fonts.load) {
+            document.fonts.load('600 60px "Noto Serif SC"', line.text + "修心界今日功课连续第日周").then(function () { if (rijianOpen) paint(); }).catch(function () {});
+          }
+        } catch (e) { /* 无字体接口时用系统宋体 */ }
+      }
+      function renderRijianZone() {
+        var zone = document.getElementById("rijian-zone");
+        if (!zone) return;
+        if (!rijianOpen) { zone.innerHTML = ""; return; }
+        var todayStr = toDateStr(new Date());
+        var hasFav = state.quotes.length > 0;
+        var canShare = false;
+        try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([""], "x.jpg", { type: "image/jpeg" })] })); } catch (e) { canShare = false; }
+        var h = '<div class="zone-modal"><div class="modal-card" role="dialog" aria-modal="true" aria-label="今日禅心日签">';
+        h += '<div class="modal-head"><h2 class="panel-title">今日日签</h2><button type="button" class="btn-ghost" data-action="rijian-close" aria-label="回到禅寺">回到禅寺</button></div>';
+        h += '<div class="modal-body">';
+        h += '<img id="rijian-img" class="rj-preview" alt="今日禅心日签预览" />';
+        h += '<div class="rj-sources" role="group" aria-label="日签上的话">';
+        h += '<button type="button" class="chip small' + (rijianSource === "fayu" ? " on" : "") + '" data-action="rijian-src" data-src="fayu" aria-pressed="' + (rijianSource === "fayu") + '">今日开示</button>';
+        h += '<button type="button" class="chip small' + (rijianSource === "fav" ? " on" : "") + '" data-action="rijian-src" data-src="fav" aria-pressed="' + (rijianSource === "fav") + '"' + (hasFav ? "" : " disabled") + ">" + (rijianSource === "fav" && state.quotes.length > 1 ? "换一句收藏" : "我的收藏") + "</button>";
+        h += '<button type="button" class="chip small' + (rijianSource === "mine" ? " on" : "") + '" data-action="rijian-src" data-src="mine" aria-pressed="' + (rijianSource === "mine") + '">自己写一句</button>';
+        h += "</div>";
+        if (rijianSource === "mine") {
+          h += '<div class="rj-mine"><label class="sr-only" for="rijian-mine">今日禅心</label><input id="rijian-mine" maxlength="40" placeholder="写一句此刻心里的话（40 字内）" value="' + esc(state.zenLines[todayStr] || "") + '" /></div>';
+        }
+        h += "</div>";
+        h += '<div class="modal-foot"><div class="rj-foot">';
+        h += '<button type="button" class="btn-primary" data-action="rijian-save">保存图片</button>';
+        if (canShare) h += '<button type="button" class="btn-ghost" data-action="rijian-share" style="align-self:center;">分享</button>';
+        h += '</div><p class="rj-hint">在手机上也可以长按图片保存</p></div>';
+        h += "</div></div>";
+        zone.innerHTML = h;
+        refreshRijianImage();
+      }
+      function rijianFileName() { return "修心界日签-" + toDateStr(new Date()) + ".jpg"; }
+      function saveRijian() {
+        var img = document.getElementById("rijian-img");
+        if (!img || !img.src) return;
+        var a = document.createElement("a");
+        var blobUrl = rijianBlob && window.URL && URL.createObjectURL ? URL.createObjectURL(rijianBlob) : "";
+        a.href = blobUrl || img.src;
+        a.download = rijianFileName();
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { a.remove(); if (blobUrl) URL.revokeObjectURL(blobUrl); }, 1000);
+        countView("/rijian-save");
+      }
+      function shareRijian() {
+        if (!rijianBlob || !navigator.share) { saveRijian(); return; }
+        var file = new File([rijianBlob], rijianFileName(), { type: "image/jpeg" });
+        navigator.share({ files: [file], title: "修心界 · 今日日签" }).then(function () { countView("/rijian-share"); }).catch(function () { /* 用户取消 */ });
       }
 
       /* ============ 仪式回应 ============ */
@@ -2908,6 +3108,24 @@
           state.logs = state.logs.filter(function (l) { return l.id !== did; });
           if (editingLogId === did) editingLogId = null;
           saveState(); render();
+        } else if (action === "rijian-open") {
+          if (panel) setPanel(null);
+          rijianOpen = true;
+          renderRijianZone();
+          countView("/rijian");
+        } else if (action === "rijian-close") {
+          rijianOpen = false;
+          renderRijianZone();
+        } else if (action === "rijian-src") {
+          var src = el.getAttribute("data-src");
+          if (src === "fav" && rijianSource === "fav") rijianFavIdx += 1;
+          rijianSource = src;
+          renderRijianZone();
+          if (src === "mine") { var mi = document.getElementById("rijian-mine"); if (mi) mi.focus(); }
+        } else if (action === "rijian-save") {
+          saveRijian();
+        } else if (action === "rijian-share") {
+          shareRijian();
         } else if (action === "gongke-makeup") {
           var mkDate = el.getAttribute("data-date");
           if (mkDate && mkDate === makeupCandidate(todayStr) && gongkeDoneOn(todayStr)) {
@@ -3009,6 +3227,12 @@
         if (ev.target && ev.target.id === "plaque-text") {
           plaqueText = ev.target.value;
           if (plaqueError) plaqueError = "";
+        }
+        if (ev.target && ev.target.id === "rijian-mine") {
+          state.zenLines[toDateStr(new Date())] = ev.target.value.slice(0, 40);
+          saveState();
+          if (rijianTimer) clearTimeout(rijianTimer);
+          rijianTimer = setTimeout(refreshRijianImage, 300);
         }
       });
 

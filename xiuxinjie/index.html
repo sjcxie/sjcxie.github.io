@@ -518,6 +518,29 @@
       .rj-foot { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
       .rj-hint { text-align: center; font-size: 12px; color: var(--faint); margin: 8px 0 0; }
 
+      /* ============ 随手机时间变化的光线：清晨（原画）/ 白天 / 黄昏 / 夜晚 ============
+         不动原画，只在画上叠一层调色（multiply）和一层光（screen）；猫也在同一片光里。 */
+      .tod-layer { position: absolute; inset: 0; pointer-events: none; transition: opacity 2.5s ease; }
+      #tod-tint { opacity: 0; mix-blend-mode: multiply; z-index: 1550; }
+      #tod-light { mix-blend-mode: screen; z-index: 1560; }
+      .tod-day #tod-tint { opacity: .4; background: linear-gradient(to bottom, #eef2f6, #f6f3ec); }
+      .tod-dusk #tod-tint { opacity: .62; background: linear-gradient(to bottom, #f29a62 0%, #eab08a 38%, #d6a3a3 100%); }
+      .tod-night #tod-tint { opacity: .86; background: linear-gradient(to bottom, #26305c 0%, #36416f 40%, #434b7a 100%); }
+      .tod-g { position: absolute; border-radius: 999px; transform: translate(-50%, -50%); opacity: 0; transition: opacity 2.5s ease; }
+      .tod-night .tod-g.night, .tod-dusk .tod-g.dusk { opacity: 1; }
+      .tod-g.warm { background: radial-gradient(circle, rgba(255,176,80,.95) 0%, rgba(255,160,70,.55) 22%, rgba(255,150,60,0) 68%); }
+      .tod-g.hall { background: radial-gradient(ellipse, rgba(255,186,96,.62) 0%, rgba(255,170,80,.22) 42%, rgba(255,160,70,0) 70%); }
+      .tod-night .tod-g.hall.dim { opacity: .55; }
+      .tod-g.sun { background: radial-gradient(circle, rgba(255,150,80,.55) 0%, rgba(255,130,70,.2) 40%, rgba(255,120,60,0) 70%); }
+      .tod-g.moon { background: radial-gradient(circle, #fbf6e6 0%, #f4ecd2 34%, rgba(220,226,255,.35) 40%, rgba(200,210,255,0) 72%); }
+      .tod-star { position: absolute; width: 3px; height: 3px; border-radius: 999px; background: #fffbe8; opacity: 0; }
+      .tod-night .tod-star { opacity: .9; animation: tod-twinkle 4s ease-in-out infinite; }
+      @keyframes tod-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: .95; } }
+      .tod-night .ray-shimmer, .tod-night .temple-mist, .tod-night .temple-mist-slow { opacity: .12 !important; }
+      /* 夜里，画下缘化进墨色而不是纸色 */
+      body.tod-night main { background: linear-gradient(to bottom, #262a45, #1c1f33); transition: background 2.5s; }
+      body.tod-night .prompt-hint, body.tod-night .prompt-note { color: #b9b6cc; }
+
       /* ============ 开场：「修心界」从雾里淡出（每次打开一次，点按即跳过） ============ */
       .intro {
         position: fixed; inset: 0; z-index: 60;
@@ -583,7 +606,7 @@
         * { transition: none !important; }
         .temple-mist, .temple-mist-slow, .temple-smoke, .temple-glow,
         .smoke-rise, .smoke-drift, .ray-shimmer, .cat-marker,
-        .intro-title, .intro-rule, .intro-sub, .gk-seal { animation: none !important; }
+        .intro-title, .intro-rule, .intro-sub, .gk-seal, .tod-star { animation: none !important; }
         .fx { display: none !important; }
       }
     </style>
@@ -1969,6 +1992,16 @@
         h += '<div aria-hidden="true" class="temple-mist" style="position:absolute;height:40px;width:288px;border-radius:999px;background:#fff3d6;opacity:0.4;filter:blur(16px);left:90px;top:980px;z-index:1500;pointer-events:none;"></div>';
         h += '<div aria-hidden="true" class="temple-mist-slow" style="position:absolute;height:36px;width:240px;border-radius:999px;background:#fff3d6;opacity:0.3;filter:blur(16px);left:360px;top:700px;z-index:1500;pointer-events:none;"></div>';
         h += '<div aria-hidden="true" class="ray-shimmer" style="position:absolute;height:520px;width:64px;background:linear-gradient(to bottom, rgba(255,217,130,0.3), rgba(255,217,130,0.08), transparent);filter:blur(6px);left:196px;top:470px;transform:rotate(15deg);z-index:1500;pointer-events:none;"></div>';
+        /* 随时间变化的光：调色层 + 光层（灯窗、佛前、月亮、星、夕照） */
+        h += '<div id="tod-tint" class="tod-layer" aria-hidden="true"></div>';
+        h += '<div id="tod-light" class="tod-layer" aria-hidden="true">';
+        TOD_GLOWS.forEach(function (g) {
+          h += '<span class="tod-g ' + g.cls + '" style="left:' + g.x + "px;top:" + g.y + "px;width:" + g.w + "px;height:" + (g.h || g.w) + 'px;"></span>';
+        });
+        TOD_STARS.forEach(function (st, i) {
+          h += '<span class="tod-star" style="left:' + st[0] + "px;top:" + st[1] + "px;animation-delay:" + (i * 0.37).toFixed(2) + 's;"></span>';
+        });
+        h += "</div>";
         /* 地点名字 · 只在猫走近时轻轻浮出来 */
         SPOT_LABELS.forEach(function (s) {
           h += '<div class="spot-label" id="label-' + s.id + '" aria-hidden="true" style="left:' + s.x + "px;top:" + s.y + 'px;"><span>' + s.label + "</span></div>";
@@ -2412,6 +2445,17 @@
         if (bg && bg.naturalWidth) {
           var k = bg.naturalWidth / WORLD_W;
           ctx.drawImage(bg, 0, 330 * k, WORLD_W * k, 600 * k, 0, 0, W, PH);
+          /* 日签也带上此刻的光：黄昏暖、夜里蓝 */
+          var tint = currentTod === "night" ? ["#26305c", "#434b7a", 0.8] : currentTod === "dusk" ? ["#f29a62", "#d6a3a3", 0.5] : null;
+          if (tint) {
+            ctx.save();
+            ctx.globalCompositeOperation = "multiply";
+            ctx.globalAlpha = tint[2];
+            var tg = ctx.createLinearGradient(0, 0, 0, PH);
+            tg.addColorStop(0, tint[0]); tg.addColorStop(1, tint[1]);
+            ctx.fillStyle = tg; ctx.fillRect(0, 0, W, PH);
+            ctx.restore();
+          }
         }
         var g = ctx.createLinearGradient(0, PH - 300, 0, PH);
         g.addColorStop(0, "rgba(244,236,218,0)"); g.addColorStop(1, "rgba(244,236,218,1)");
@@ -2539,6 +2583,47 @@
         if (!rijianBlob || !navigator.share) { saveRijian(); return; }
         var file = new File([rijianBlob], rijianFileName(), { type: "image/jpeg" });
         navigator.share({ files: [file], title: "修心界 · 今日日签" }).then(function () { countView("/rijian-share"); }).catch(function () { /* 用户取消 */ });
+      }
+
+      /* ============ 时辰光线 ============ */
+      /* 灯窗坐标沿用石灯实测值；佛前与殿窗按画量取 */
+      var TOD_GLOWS = [
+        { cls: "warm night dusk", x: 256, y: 740, w: 70 },
+        { cls: "warm night dusk", x: 497, y: 740, w: 70 },
+        { cls: "warm night dusk", x: 689, y: 856, w: 70 },
+        { cls: "warm night dusk", x: 686, y: 755, w: 60 },
+        { cls: "warm night dusk", x: 21, y: 780, w: 60 },
+        { cls: "warm night dusk", x: 43, y: 1105, w: 90 },
+        { cls: "hall night", x: 384, y: 520, w: 150, h: 170 },
+        { cls: "hall dim night", x: 254, y: 552, w: 100, h: 110 },
+        { cls: "hall dim night", x: 493, y: 552, w: 100, h: 110 },
+        { cls: "moon night", x: 505, y: 62, w: 96 },
+        { cls: "sun dusk", x: 40, y: 230, w: 760 }
+      ];
+      var TOD_STARS = [[70, 40], [160, 92], [232, 28], [300, 70], [395, 22], [452, 84], [520, 40], [655, 170], [690, 52], [110, 150], [560, 140], [30, 110]];
+      var TOD_THEME = { dawn: "#efe4cb", day: "#efe4cb", dusk: "#efe4cb", night: "#1c1f33" };
+      var todForced = (function () {
+        try { var m = /[?&]tod=(dawn|day|dusk|night)/.exec(location.search); return m ? m[1] : null; } catch (e) { return null; }
+      })();
+      function timeOfDay(d) {
+        if (todForced) return todForced;
+        var h = d.getHours() + d.getMinutes() / 60;
+        if (h >= 5 && h < 9) return "dawn";
+        if (h >= 9 && h < 16.5) return "day";
+        if (h >= 16.5 && h < 19) return "dusk";
+        return "night";
+      }
+      var currentTod = null;
+      function applyTimeOfDay() {
+        var tod = timeOfDay(new Date());
+        if (tod === currentTod) return;
+        currentTod = tod;
+        ["dawn", "day", "dusk", "night"].forEach(function (t) {
+          document.body.classList.toggle("tod-" + t, t === tod);
+          if (els.view) els.view.classList.toggle("tod-" + t, t === tod);
+        });
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", TOD_THEME[tod]);
       }
 
       /* ============ 仪式回应 ============ */
@@ -3326,6 +3411,8 @@
       loadState();
       buildWorld();
       startTempleLoop();
+      applyTimeOfDay();
+      setInterval(applyTimeOfDay, 60000);
       render();
       showIntro();
     </script>
